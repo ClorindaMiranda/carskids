@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TurboKids 3D — Carros y Montables para Niños</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Fuentes amigables de Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            body: ['Nunito', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              sky: '#38BDF8',
+              yellow: '#FACC15',
+              coral: '#FF5A5F',
+              mint: '#10B981',
+              purple: '#7C3AED',
+              dark: '#0F172A'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: #F8FAFC;
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Fondo vibrante para el Hero */
+    .hero-bg {
+      background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.35), transparent 45%),
+                  radial-gradient(circle at 80% 30%, rgba(250, 204, 21, 0.35), transparent 45%),
+                  radial-gradient(circle at 50% 90%, rgba(255, 90, 95, 0.25), transparent 50%),
+                  linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #1E3A8A 100%);
+    }
+
+    /* Contenedor 3D responsivo */
+    #showroom-canvas-container {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #showroom-canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Tarjetas con efecto Tilt 3D */
+    .product-card {
+      transform-style: preserve-3d;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+    }
+    .product-card:hover {
+      box-shadow: 0 24px 48px -18px rgba(37, 99, 235, 0.28);
+    }
+
+    /* Botón Shimmer */
+    @keyframes shimmer {
+      0% { transform: translateX(-140%) skewX(-20deg); }
+      100% { transform: translateX(240%) skewX(-20deg); }
+    }
+    .btn-shimmer {
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-shimmer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+      animation: shimmer 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* Animación flotante para badges */
+    @keyframes floatBadge {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .float-badge {
+      animation: floatBadge 3.5s ease-in-out infinite;
+    }
+
+    /* Pop del carrito */
+    @keyframes cartPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.35); }
+      100% { transform: scale(1); }
+    }
+    .cart-pop {
+      animation: cartPop 0.35s ease;
+    }
+
+    /* Partículas al agregar al carrito */
+    .burst-dot {
+      position: fixed;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 9999;
+      transition: transform 650ms cubic-bezier(0.16, 1, 0.3, 1), opacity 650ms ease-out;
+    }
+
+    /* Ocultar scrollbar horizontal */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Drawer del carrito */
+    .cart-drawer {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cart-drawer.open {
+      transform: translateX(0);
+    }
+    .cart-drawer.closed {
+      transform: translateX(100%);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn-shimmer::after, .float-badge, .cart-pop, .burst-dot {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra de anuncio superior -->
+  <div class="bg-gradient-to-r from-brand-coral via-brand-yellow to-brand-sky text-slate-900 text-xs sm:text-sm font-extrabold py-2 px-4 text-center">
+    🚀 ¡ENVÍOS A TODO EL PAÍS! · Batería recargable y control remoto parental en modelos eléctricos · Pedidos directos por WhatsApp
+  </div>
+
+  <!-- Navegación fija -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="#" class="flex items-center gap-2.5 group">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-coral to-brand-yellow flex items-center justify-center shadow-md group-hover:rotate-6 transition-transform">
+          <svg class="w-6 h-6 text-slate-900" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 17h14M6 17a2 2 0 11-4 0 2 2 0 014 0zm14 0a2 2 0 11-4 0 2 2 0 014 0zM4 13l2-5h10l3 5v4H4v-4z"/>
+          </svg>
+        </div>
+        <div>
+          <span id="nav-store-name" class="font-display text-xl sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-brand-blue to-brand-purple bg-clip-text text-transparent">TurboKids 3D</span>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 -mt-1">Showroom Infantil</p>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-bold text-slate-700">
+        <a href="#showroom" class="hover:text-brand-blue transition-colors">Visor 3D</a>
+        <a href="#catalogo" class="hover:text-brand-blue transition-colors">Catálogo</a>
+        <a href="#beneficios" class="hover:text-brand-blue transition-colors">Beneficios</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <button id="open-cart-btn" class="relative flex items-center gap-2 bg-slate-900 hover:bg-brand-blue text-white px-4 py-2.5 rounded-2xl font-bold text-sm transition-colors shadow-md">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+          </svg>
+          <span class="hidden sm:inline">Carrito</span>
+          <span id="cart-count" class="cart-count bg-brand-yellow text-slate-900 text-xs font-extrabold w-6 h-6 rounded-full flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero + Showroom 3D Interactivo -->
+  <section id="showroom" class="hero-bg text-white relative overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- Columna de texto y selector rápido -->
+        <div class="lg:col-span-5 space-y-5 z-10">
+          <div class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/20 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold text-brand-yellow float-badge">
+            ✨ ¡Gira, cambia colores y enciende las luces!
+          </div>
+          <h1 class="font-display text-4xl sm:text-5xl xl:text-6xl font-bold leading-tight">
+            El carro soñado de tus peques en
+            <span class="bg-gradient-to-r from-brand-yellow via-brand-coral to-brand-sky bg-clip-text text-transparent">3D Real</span>
+          </h1>
+          <p class="text-slate-200 text-base sm:text-lg max-w-lg">
+            Explora nuestros montables eléctricos, a pedal y de colección antes de comprar. Rota el carro con el mouse o el dedo y elige tu color favorito.
+          </p>
+
+          <!-- Info dinámica del carro activo en 3D -->
+          <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span id="active-badge" class="inline-block text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-brand-coral text-white mb-1">¡OFERTA!</span>
+                <h2 id="active-car-name" class="font-display text-2xl font-bold text-white">Deportivo Turbo Kid</h2>
+                <p id="active-car-category" class="text-xs text-sky-200 font-bold">Eléctrico 12V · 3 a 7 años</p>
+              </div>
+              <div class="text-right">
+                <p id="active-car-oldprice" class="text-xs text-slate-300 line-through">$220</p>
+                <p id="active-car-price" class="font-display text-3xl font-bold text-brand-yellow">$179</p>
+              </div>
+            </div>
+
+            <!-- Selector de colores en tiempo real -->
+            <div>
+              <p class="text-xs font-bold text-slate-200 mb-2">Color de carrocería: <span id="active-color-name" class="text-white">Rojo Fuego</span></p>
+              <div id="color-swatches" class="flex flex-wrap gap-2.5">
+                <!-- Se llena con JS -->
+              </div>
+            </div>
+
+            <!-- Botón agregar carro en vista 3D -->
+            <div class="flex flex-wrap gap-3 pt-1">
+              <button id="add-active-car-btn" class="btn-shimmer flex-1 bg-gradient-to-r from-brand-yellow to-amber-400 hover:from-amber-300 hover:to-brand-yellow text-slate-900 font-extrabold px-5 py-3 rounded-2xl shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2">
+                <span>🛒 Agregar al carrito</span>
+              </button>
+              <a href="#catalogo" class="bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold px-4 py-3 rounded-2xl transition-colors text-sm flex items-center justify-center">
+                Ver catálogo
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna del Visor 3D Three.js -->
+        <div class="lg:col-span-7 relative">
+          <div class="relative w-full h-[380px] sm:h-[460px] lg:h-[520px] rounded-[2rem] bg-gradient-to-b from-slate-800/60 via-slate-900/50 to-slate-950/70 border border-white/15 shadow-2xl overflow-hidden backdrop-blur-sm">
+            <!-- Canvas Three.js -->
+            <div id="showroom-canvas-container"></div>
+
+            <!-- Indicador superior -->
+            <div class="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+              <span class="bg-slate-900/70 backdrop-blur-md text-xs font-bold px-3 py-1.5 rounded-full border border-white/15 text-sky-200">
+                🖱️ Arrastra para rotar · Rueda/Pinch para zoom
+              </span>
+              <span id="fps-badge" class="hidden sm:inline-flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold px-3 py-1.5 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 3D Activo
+              </span>
+            </div>
+
+            <!-- Controles interactivos inferiores -->
+            <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-center gap-2">
+              <button id="toggle-drive-btn" class="bg-brand-blue hover:bg-blue-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-lg transition-all flex items-center gap-1.5 border border-white/20">
+                <span>🏎️</span> <span>Conducir: ON</span>
+              </button>
+              <button id="toggle-lights-btn" class="bg-brand-yellow hover:bg-yellow-300 text-slate-900 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-lg transition-all flex items-center gap-1.5">
+                <span>💡</span> <span>Luces LED: ON</span>
+              </button>
+              <button id="toggle-spin-btn" class="bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl border border-white/25 transition-all flex items-center gap-1.5">
+                <span>🔄</span> <span>Giro: ON</span>
+              </button>
+              <button id="reset-camera-btn" class="bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl border border-white/25 transition-all">
+                ↺ Centrar
+              </button>
+            </div>
+          </div>
+
+          <!-- Selector rápido de modelos bajo el canvas -->
+          <div class="mt-4 flex gap-2.5 overflow-x-auto no-scrollbar pb-1" id="quick-model-tabs">
+            <!-- Se llena con JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Catálogo de Carros -->
+  <section id="catalogo" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
+      <div>
+        <span class="inline-block text-xs font-extrabold uppercase tracking-wider text-brand-blue bg-blue-100 px-3 py-1 rounded-full mb-2">Catálogo Completo</span>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-slate-900">Elige tu próximo favorito</h2>
+        <p class="text-slate-600 mt-1">Toca <strong>"Ver en 3D"</strong> en cualquier carro para subirlo al showroom interactivo.</p>
+      </div>
+
+      <!-- Barra de búsqueda -->
+      <div class="relative w-full md:w-80">
+        <input id="search-input" type="text" placeholder="Buscar Jeep, Deportivo, Racer..." class="w-full pl-11 pr-4 py-3 rounded-2xl border border-slate-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue text-sm font-semibold" />
+        <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Filtros por categoría -->
+    <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-4 mb-6" id="category-filters">
+      <button data-cat="todos" class="cat-btn active shrink-0 px-5 py-2.5 rounded-2xl text-sm font-bold bg-slate-900 text-white shadow-md transition-all">Todos</button>
+      <button data-cat="electricos" class="cat-btn shrink-0 px-5 py-2.5 rounded-2xl text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:border-brand-blue transition-all">⚡ Eléctricos</button>
+      <button data-cat="pedal" class="cat-btn shrink-0 px-5 py-2.5 rounded-2xl text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:border-brand-blue transition-all">🚲 A Pedal</button>
+      <button data-cat="empuje" class="cat-btn shrink-0 px-5 py-2.5 rounded-2xl text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:border-brand-blue transition-all">🧸 De Colección / Empuje</button>
+    </div>
+
+    <!-- Grilla de productos -->
+    <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Se renderiza con JS -->
+    </div>
+
+    <!-- Estado vacío -->
+    <div id="empty-state" class="hidden text-center py-16 bg-white rounded-3xl border border-dashed border-slate-300">
+      <p class="text-4xl mb-2">🔍</p>
+      <h3 class="font-display text-xl font-bold text-slate-800">No encontramos carros con esa búsqueda</h3>
+      <p class="text-slate-500 text-sm mt-1">Prueba cambiando la categoría o buscando otro modelo.</p>
+    </div>
+  </section>
+
+  <!-- Sección de Beneficios -->
+  <section id="beneficios" class="bg-gradient-to-br from-blue-50 via-white to-amber-50 border-y border-slate-200/80 py-14">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+          <div class="w-12 h-12 rounded-2xl bg-blue-100 text-2xl flex items-center justify-center mb-3">🛡️</div>
+          <h3 class="font-display text-lg font-bold">Seguridad Total</h3>
+          <p class="text-sm text-slate-600 mt-1">Cinturón de seguridad y control remoto para padres en modelos eléctricos.</p>
+        </div>
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+          <div class="w-12 h-12 rounded-2xl bg-amber-100 text-2xl flex items-center justify-center mb-3">🔋</div>
+          <h3 class="font-display text-lg font-bold">Batería Duradera</h3>
+          <p class="text-sm text-slate-600 mt-1">Hasta 2 horas de diversión continua con cargador incluido en la caja.</p>
+        </div>
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-2xl flex items-center justify-center mb-3">🚚</div>
+          <h3 class="font-display text-lg font-bold">Envíos Rápidos</h3>
+          <p class="text-sm text-slate-600 mt-1">Coordinamos tu entrega por WhatsApp de forma rápida y segura.</p>
+        </div>
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+          <div class="w-12 h-12 rounded-2xl bg-rose-100 text-2xl flex items-center justify-center mb-3">🎨</div>
+          <h3 class="font-display text-lg font-bold">Colores a Elegir</h3>
+          <p class="text-sm text-slate-600 mt-1">Pruébalo en el visor 3D antes de confirmar tu pedido.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 text-slate-300 py-10 px-4">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+      <div>
+        <p id="footer-store-name" class="font-display text-xl font-bold text-white">TurboKids 3D</p>
+        <p class="text-xs text-slate-400">Diversión sobre ruedas para los pequeños pilotos.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <a id="footer-wa-link" href="#" target="_blank" rel="noopener" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-5 py-2.5 rounded-2xl transition-colors flex items-center gap-2">
+          💬 WhatsApp Directo
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Overlay del Carrito -->
+  <div id="cart-overlay" class="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300"></div>
+
+  <!-- Drawer lateral del Carrito -->
+  <aside id="cart-drawer" class="cart-drawer closed fixed top-0 right-0 h-full w-full max-w-md bg-white z-50 shadow-2xl flex flex-col">
+    <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div>
+        <h3 class="font-display text-2xl font-bold text-slate-900">Tu Carrito 🛒</h3>
+        <p class="text-xs text-slate-500 font-semibold">Revisa tus modelos y pide por WhatsApp</p>
+      </div>
+      <button id="close-cart-btn" class="w-10 h-10 rounded-2xl bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700 font-bold">✕</button>
+    </div>
+
+    <div id="cart-items" class="flex-1 overflow-y-auto p-5 space-y-4">
+      <!-- Items dinámicos -->
+    </div>
+
+    <div class="p-5 border-t border-slate-200 bg-slate-50 space-y-3">
+      <div class="flex items-center justify-between text-base font-bold text-slate-700">
+        <span>Subtotal</span>
+        <span id="cart-subtotal" class="font-display text-2xl font-bold text-slate-900">$0</span>
+      </div>
+      <button id="whatsapp-checkout-btn" class="btn-shimmer w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold py-3.5 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+        <span>💬 Pedir por WhatsApp</span>
+      </button>
+      <p class="text-[11px] text-center text-slate-500">Se abrirá WhatsApp con el resumen listo para enviar.</p>
+    </div>
+  </aside>
+
+  <!-- Toast de notificación -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-bold px-5 py-3 rounded-2xl shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+    ¡Agregado al carrito!
+  </div>
+
+  <!-- Lógica principal + Motor 3D Three.js -->
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN DE LA TIENDA (Fácilmente editable)
+    // =========================================================================
+    const STORE_NAME = 'TurboKids 3D';
+    const WHATSAPP_NUMBER = '50589055180';
+
+    document.getElementById('nav-store-name').textContent = STORE_NAME;
+    document.getElementById('footer-store-name').textContent = STORE_NAME;
+    document.getElementById('footer-wa-link').href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`¡Hola! Vengo de ${STORE_NAME} y quiero información sobre sus carros para niños.`)}`;
+
+    // Paleta de colores disponibles en el visor 3D
+    const CAR_COLORS = [
+      { name: 'Rojo Fuego', hex: '#EF4444' },
+      { name: 'Azul Turbo', hex: '#2563EB' },
+      { name: 'Amarillo Sol', hex: '#FACC15' },
+      { name: 'Verde Nitro', hex: '#10B981' },
+      { name: 'Rosa Pop', hex: '#EC4899' },
+      { name: 'Morado Galaxy', hex: '#7C3AED' },
+      { name: 'Naranja Flash', hex: '#F97316' }
+    ];
+
+    // Catálogo de carros
+    const PRODUCTS = [
+      {
+        id: 'deportivo-turbo',
+        name: 'Deportivo Turbo Kid',
+        category: 'electricos',
+        categoryLabel: 'Eléctrico 12V · 3 a 7 años',
+        type: 'sport',
+        price: 179,
+        oldPrice: 220,
+        badge: '¡OFERTA!',
+        badgeColor: 'bg-brand-coral text-white',
+        defaultColor: '#EF4444',
+        specs: ['Batería 12V', 'Control remoto', 'Luces LED'],
+        desc: 'Diseño aerodinámico deportivo con alerón trasero, luces LED brillantes y música USB.'
+      },
+      {
+        id: 'jeep-aventura-4x4',
+        name: 'Jeep Aventura 4x4',
+        category: 'electricos',
+        categoryLabel: 'Eléctrico 12V · 3 a 8 años',
+        type: 'jeep',
+        price: 215,
+        oldPrice: 260,
+        badge: 'MÁS VENDIDO',
+        badgeColor: 'bg-brand-yellow text-slate-900',
+        defaultColor: '#10B981',
+        specs: ['4x4 Todo terreno', 'Llantas grandes', '2 velocidades'],
+        desc: 'Todoterreno robusto con barras de luz en el techo, llantas de gran agarre y suspensión real.'
+      },
+      {
+        id: 'monster-electric',
+        name: 'Camioneta Monster Electric',
+        category: 'electricos',
+        categoryLabel: 'Eléctrico 24V · 4 a 9 años',
+        type: 'monster',
+        price: 269,
+        oldPrice: 320,
+        badge: 'NUEVO',
+        badgeColor: 'bg-brand-purple text-white',
+        defaultColor: '#2563EB',
+        specs: ['Motor 24V', 'Doble asiento', 'Llantas XL'],
+        desc: '¡La reina del parque! Carrocería elevada, llantas gigantes y potencia para subir rampas.'
+      },
+      {
+        id: 'mini-racer-clasico',
+        name: 'Mini Racer Clásico',
+        category: 'pedal',
+        categoryLabel: 'A Pedal · 2 a 6 años',
+        type: 'racer',
+        price: 89,
+        oldPrice: 115,
+        badge: '¡OFERTA!',
+        badgeColor: 'bg-brand-coral text-white',
+        defaultColor: '#FACC15',
+        specs: ['Sin baterías', 'Freno de mano', 'Acero ligero'],
+        desc: 'Clásico estilo retro a pedal para ejercitarse jugando al aire libre con máxima diversión.'
+      },
+      {
+        id: 'pickup-junior',
+        name: 'Pickup Junior Cargo',
+        category: 'pedal',
+        categoryLabel: 'A Pedal · 3 a 7 años',
+        type: 'jeep',
+        price: 109,
+        oldPrice: 130,
+        badge: 'NUEVO',
+        badgeColor: 'bg-brand-sky text-slate-900',
+        defaultColor: '#F97316',
+        specs: ['Cajón trasero', 'Asiento ajustable', 'Eco-Drive'],
+        desc: 'Camioneta a pedal con espacio trasero para llevar sus juguetes favoritos a todas partes.'
+      },
+      {
+        id: 'speedster-empuje',
+        name: 'Speedster de Colección',
+        category: 'empuje',
+        categoryLabel: 'Empuje / Colección · 1 a 4 años',
+        type: 'sport',
+        price: 59,
+        oldPrice: 75,
+        badge: 'MÁS VENDIDO',
+        badgeColor: 'bg-brand-yellow text-slate-900',
+        defaultColor: '#EC4899',
+        specs: ['Manija parental', 'Bocina real', 'Ligero'],
+        desc: 'Correpasillos de empuje súper seguro y brillante para los primeros paseos de tu bebé.'
+      }
+    ];
+
+    // Estado de la aplicación
+    let state = {
+      activeProduct: PRODUCTS[0],
+      activeColor: PRODUCTS[0].defaultColor,
+      activeCategory: 'todos',
+      searchQuery: '',
+      cart: [],
+      isDriving: true,
+      lightsOn: true,
+      autoSpin: true
+    };
+
+    // =========================================================================
+    // UTILIDADES VISUALES (Toast y Explosión de partículas)
+    // =========================================================================
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('opacity-0', 'translate-y-4');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'translate-y-4');
+      }, 2200);
+    }
+
+    function burstParticles(x, y) {
+      const colors = ['#FACC15', '#FF5A5F', '#38BDF8', '#10B981', '#7C3AED'];
+      for (let i = 0; i < 18; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'burst-dot';
+        dot.style.left = `${x}px`;
+        dot.style.top = `${y}px`;
+        dot.style.background = colors[i % colors.length];
+        document.body.appendChild(dot);
+
+        const angle = (Math.PI * 2 * i) / 18 + Math.random() * 0.35;
+        const dist = 45 + Math.random() * 85;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist - 20;
+
+        requestAnimationFrame(() => {
+          dot.style.transform = `translate(${dx}px, ${dy}px) scale(0.2)`;
+          dot.style.opacity = '0';
+        });
+        setTimeout(() => dot.remove(), 700);
+      }
+    }
+
+    // =========================================================================
+    // MOTOR 3D INTERACTIVO (THREE.JS)
+    // =========================================================================
+    let scene, camera, renderer, platformGroup, carGroup;
+    let bodyMaterials = [];
+    let wheelMeshes = [];
+    let headlightMeshes = [];
+    let headlightBeams = [];
+    let targetRotY = 0.6;
+    let targetRotX = 0.28;
+    let currentRotY = 0.6;
+    let currentRotX = 0.28;
+    let targetZoom = 6.2;
+    let currentZoom = 6.2;
+    let isDragging = false;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
+    let clock = new THREE.Clock();
+
+    function init3D() {
+      const container = document.getElementById('showroom-canvas-container');
+      scene = new THREE.Scene();
+
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 420;
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+      camera.position.set(0, 2.2, currentZoom);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Iluminación de showroom vibrante
+      const ambient = new THREE.AmbientLight(0xffffff, 0.68);
+      scene.add(ambient);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(5, 8, 6);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 1024;
+      keyLight.shadow.mapSize.height = 1024;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+      fillLight.position.set(-6, 3, -4);
+      scene.add(fillLight);
+
+      const warmRim = new THREE.PointLight(0xfacc15, 0.85, 18);
+      warmRim.position.set(0, 4.5, -5);
+      scene.add(warmRim);
+
+      // Grupo de la plataforma giratoria
+      platformGroup = new THREE.Group();
+      scene.add(platformGroup);
+
+      // Base del showroom
+      const baseGeo = new THREE.CylinderGeometry(2.75, 3.05, 0.28, 64);
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.45,
+        roughness: 0.35
+      });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = -0.14;
+      baseMesh.receiveShadow = true;
+      platformGroup.add(baseMesh);
+
+      // Aro LED brillante alrededor de la plataforma
+      const ringGeo = new THREE.TorusGeometry(2.72, 0.045, 16, 64);
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 1.5
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.rotation.x = Math.PI / 2;
+      ringMesh.position.y = 0.01;
+      platformGroup.add(ringMesh);
+
+      // Pista sutil decorativa
+      const innerRingGeo = new THREE.RingGeometry(1.75, 1.82, 64);
+      const innerRingMat = new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.55
+      });
+      const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.position.y = 0.008;
+      platformGroup.add(innerRing);
+
+      // Construir carro inicial
+      buildCarModel(state.activeProduct.type, state.activeColor);
+
+      // Eventos de interacción (Mouse + Táctil)
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+        dom.setPointerCapture(e.pointerId);
+      });
+      dom.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevPointerX;
+        const dy = e.clientY - prevPointerY;
+        targetRotY += dx * 0.01;
+        targetRotX = Math.max(0.08, Math.min(1.05, targetRotX + dy * 0.006));
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+      });
+      dom.addEventListener('pointerup', () => { isDragging = false; });
+      dom.addEventListener('pointercancel', () => { isDragging = false; });
+
+      // Zoom con rueda del mouse
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetZoom = Math.max(3.8, Math.min(9.2, targetZoom + e.deltaY * 0.004));
+      }, { passive: false });
+
+      // Redimensionamiento responsivo
+      window.addEventListener('resize', () => {
+        const nw = container.clientWidth || 640;
+        const nh = container.clientHeight || 420;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+
+      animate3D();
+    }
+
+    function createWheel(radius, width, x, y, z) {
+      const wheelGrp = new THREE.Group();
+      const tireGeo = new THREE.CylinderGeometry(radius, radius, width, 28);
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85, metalness: 0.1 });
+      const tire = new THREE.Mesh(tireGeo, tireMat);
+      tire.rotation.z = Math.PI / 2;
+      tire.castShadow = true;
+      wheelGrp.add(tire);
+
+      const rimGeo = new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, width + 0.03, 18);
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 });
+      const rim = new THREE.Mesh(rimGeo, rimMat);
+      rim.rotation.z = Math.PI / 2;
+      wheelGrp.add(rim);
+
+      const spokeGeo = new THREE.BoxGeometry(width + 0.05, radius * 0.9, radius * 0.14);
+      const spokeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5 });
+      const spoke1 = new THREE.Mesh(spokeGeo, spokeMat);
+      const spoke2 = new THREE.Mesh(spokeGeo, spokeMat);
+      spoke2.rotation.x = Math.PI / 2;
+      wheelGrp.add(spoke1, spoke2);
+
+      wheelGrp.position.set(x, y, z);
+      wheelMeshes.push(wheelGrp);
+      return wheelGrp;
+    }
+
+    function buildCarModel(type, colorHex) {
+      if (carGroup) platformGroup.remove(carGroup);
+      carGroup = new THREE.Group();
+      bodyMaterials = [];
+      wheelMeshes = [];
+      headlightMeshes = [];
+      headlightBeams = [];
+
+      const paintMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colorHex),
+        metalness: 0.45,
+        roughness: 0.22
+      });
+      bodyMaterials.push(paintMat);
+
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        metalness: 0.9,
+        roughness: 0.1,
+        transparent: true,
+        opacity: 0.72
+      });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.9, roughness: 0.15 });
+      const headMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xfacc15,
+        emissiveIntensity: state.lightsOn ? 2.2 : 0.05
+      });
+      const tailMat = new THREE.MeshStandardMaterial({
+        color: 0xff5a5f,
+        emissive: 0xef4444,
+        emissiveIntensity: state.lightsOn ? 1.8 : 0.05
+      });
+
+      const isMonster = type === 'monster';
+      const isJeep = type === 'jeep';
+      const isRacer = type === 'racer';
+
+      const wRadius = isMonster ? 0.62 : isJeep ? 0.46 : 0.36;
+      const wWidth = isMonster ? 0.42 : isJeep ? 0.30 : 0.25;
+      const bodyY = isMonster ? 0.92 : isJeep ? 0.68 : 0.50;
+      const trackX = isMonster ? 1.02 : isJeep ? 0.92 : 0.86;
+      const wheelBaseZ = isMonster ? 1.15 : isJeep ? 1.05 : 1.08;
+
+      // Chasis inferior
+      const chassisGeo = new THREE.BoxGeometry(isJeep || isMonster ? 1.68 : 1.62, 0.26, isRacer ? 2.9 : 3.2);
+      const chassis = new THREE.Mesh(chassisGeo, darkMat);
+      chassis.position.y = bodyY - 0.14;
+      chassis.castShadow = true;
+      carGroup.add(chassis);
+
+      // Carrocería principal
+      const bodyH = isJeep || isMonster ? 0.62 : 0.44;
+      const bodyGeo = new THREE.BoxGeometry(isJeep || isMonster ? 1.72 : 1.66, bodyH, isRacer ? 2.95 : 3.25);
+      const body = new THREE.Mesh(bodyGeo, paintMat);
+      body.position.y = bodyY + bodyH * 0.35;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      carGroup.add(body);
+
+      // Cabina / Techo / Parabrisas
+      if (isJeep || isMonster) {
+        const cabinGeo = new THREE.BoxGeometry(1.52, 0.62, 1.55);
+        const cabin = new THREE.Mesh(cabinGeo, paintMat);
+        cabin.position.set(0, bodyY + 0.86, -0.18);
+        cabin.castShadow = true;
+        carGroup.add(cabin);
+
+        const winGeo = new THREE.BoxGeometry(1.56, 0.38, 1.25);
+        const win = new THREE.Mesh(winGeo, glassMat);
+        win.position.set(0, bodyY + 0.88, -0.12);
+        carGroup.add(win);
+
+        // Barra de luces LED en el techo
+        const barGeo = new THREE.BoxGeometry(1.18, 0.12, 0.14);
+        const bar = new THREE.Mesh(barGeo, darkMat);
+        bar.position.set(0, bodyY + 1.22, 0.38);
+        carGroup.add(bar);
+        for (let i = -2; i <= 2; i++) {
+          const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 12), headMat);
+          lamp.rotation.x = Math.PI / 2;
+          lamp.position.set(i * 0.22, bodyY + 1.22, 0.46);
+          carGroup.add(lamp);
+          headlightMeshes.push(lamp);
+        }
+      } else {
+        // Deportivo / Mini Racer
+        const cabinGeo = new THREE.BoxGeometry(1.36, 0.38, 1.35);
+        const cabin = new THREE.Mesh(cabinGeo, glassMat);
+        cabin.position.set(0, bodyY + 0.56, -0.12);
+        carGroup.add(cabin);
+
+        // Alerón deportivo
+        if (type === 'sport') {
+          const wingGeo = new THREE.BoxGeometry(1.55, 0.08, 0.32);
+          const wing = new THREE.Mesh(wingGeo, paintMat);
+          wing.position.set(0, bodyY + 0.72, -1.42);
+          wing.castShadow = true;
+          carGroup.add(wing);
+
+          [-0.5, 0.5].forEach(sx => {
+            const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.14), darkMat);
+            strut.position.set(sx, bodyY + 0.54, -1.42);
+            carGroup.add(strut);
+          });
+        }
+      }
+
+      // Parrilla frontal cromada
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.08), chromeMat);
+      grille.position.set(0, bodyY + 0.12, isRacer ? 1.48 : 1.63);
+      carGroup.add(grille);
+
+      // Faros delanteros LED + haces de luz
+      [-0.58, 0.58].forEach(lx => {
+        const lightGeo = isJeep || isMonster ? new THREE.CylinderGeometry(0.13, 0.13, 0.08, 16) : new THREE.BoxGeometry(0.28, 0.13, 0.08);
+        const light = new THREE.Mesh(lightGeo, headMat);
+        if (isJeep || isMonster) light.rotation.x = Math.PI / 2;
+        light.position.set(lx, bodyY + 0.22, isRacer ? 1.48 : 1.63);
+        carGroup.add(light);
+        headlightMeshes.push(light);
+
+        // Haz cónico sutil
+        const beamGeo = new THREE.ConeGeometry(0.42, 1.9, 16, 1, true);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: state.lightsOn ? 0.16 : 0,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.rotation.x = -Math.PI / 2;
+        beam.position.set(lx, bodyY + 0.18, (isRacer ? 1.48 : 1.63) + 0.96);
+        carGroup.add(beam);
+        headlightBeams.push(beam);
+      });
+
+      // Luces traseras
+      [-0.56, 0.56].forEach(tx => {
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.08), tailMat);
+        tail.position.set(tx, bodyY + 0.24, isRacer ? -1.48 : -1.63);
+        carGroup.add(tail);
+        headlightMeshes.push(tail);
+      });
+
+      // 4 Ruedas
+      carGroup.add(createWheel(wRadius, wWidth, trackX, wRadius, wheelBaseZ));
+      carGroup.add(createWheel(wRadius, wWidth, -trackX, wRadius, wheelBaseZ));
+      carGroup.add(createWheel(wRadius, wWidth, trackX, wRadius, -wheelBaseZ));
+      carGroup.add(createWheel(wRadius, wWidth, -trackX, wRadius, -wheelBaseZ));
+
+      platformGroup.add(carGroup);
+    }
+
+    function updateCarColor(hex) {
+      state.activeColor = hex;
+      bodyMaterials.forEach(mat => mat.color.set(hex));
+      const found = CAR_COLORS.find(c => c.hex.toLowerCase() === hex.toLowerCase());
+      document.getElementById('active-color-name').textContent = found ? found.name : 'Personalizado';
+      renderSwatches();
+    }
+
+    function updateLightsState() {
+      headlightMeshes.forEach((m) => {
+        if (m.material && m.material.emissiveIntensity !== undefined) {
+          m.material.emissiveIntensity = state.lightsOn ? 2.0 : 0.05;
+        }
+      });
+      headlightBeams.forEach(b => {
+        b.material.opacity = state.lightsOn ? 0.18 : 0;
+      });
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const t = clock.getElapsedTime();
+
+      if (state.autoSpin && !isDragging) {
+        targetRotY += 0.0055;
+      }
+
+      // Suavizado de rotación y zoom
+      currentRotY += (targetRotY - currentRotY) * 0.08;
+      currentRotX += (targetRotX - currentRotX) * 0.08;
+      currentZoom += (targetZoom - currentZoom) * 0.08;
+
+      platformGroup.rotation.y = currentRotY;
+      camera.position.y = 1.1 + currentRotX * 4.2;
+      camera.position.z = currentZoom;
+      camera.lookAt(0, 0.85, 0);
+
+      // Animación de conducción (ruedas girando + rebote suave)
+      if (state.isDriving && carGroup) {
+        wheelMeshes.forEach(w => { w.rotation.x += 0.11; });
+        carGroup.position.y = Math.sin(t * 7.5) * 0.032;
+        carGroup.rotation.z = Math.sin(t * 3.75) * 0.014;
+      } else if (carGroup) {
+        carGroup.position.y *= 0.9;
+        carGroup.rotation.z *= 0.9;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // UI: SELECTORES DEL HERO
+    // =========================================================================
+    function renderSwatches() {
+      const wrap = document.getElementById('color-swatches');
+      wrap.innerHTML = CAR_COLORS.map(c => {
+        const isActive = c.hex.toLowerCase() === state.activeColor.toLowerCase();
+        return `
+          <button
+            title="${c.name}"
+            onclick="updateCarColor('${c.hex}')"
+            class="w-8 h-8 rounded-full transition-transform hover:scale-110 ${isActive ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110' : 'border border-white/40'}"
+            style="background-color: ${c.hex};"
+            aria-label="${c.name}"
+          ></button>
+        `;
+      }).join('');
+    }
+
+    function renderQuickTabs() {
+      const wrap = document.getElementById('quick-model-tabs');
+      wrap.innerHTML = PRODUCTS.map(p => {
+        const active = p.id === state.activeProduct.id;
+        return `
+          <button
+            onclick="selectCarForShowroom('${p.id}')"
+            class="shrink-0 px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold transition-all border ${active ? 'bg-brand-yellow text-slate-900 border-brand-yellow shadow-md' : 'bg-white/10 text-white border-white/20 hover:bg-white/20'}"
+          >
+            ${p.name}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCarForShowroom(productId, shouldScroll = false) {
+      const prod = PRODUCTS.find(p => p.id === productId);
+      if (!prod) return;
+      state.activeProduct = prod;
+      state.activeColor = prod.defaultColor;
+
+      document.getElementById('active-badge').textContent = prod.badge;
+      document.getElementById('active-car-name').textContent = prod.name;
+      document.getElementById('active-car-category').textContent = prod.categoryLabel;
+      document.getElementById('active-car-price').textContent = `$${prod.price}`;
+      document.getElementById('active-car-oldprice').textContent = `$${prod.oldPrice}`;
+
+      buildCarModel(prod.type, state.activeColor);
+      updateCarColor(state.activeColor);
+      renderQuickTabs();
+
+      if (shouldScroll) {
+        document.getElementById('showroom').scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    // Controles del visor 3D
+    document.getElementById('toggle-drive-btn').addEventListener('click', function () {
+      state.isDriving = !state.isDriving;
+      this.innerHTML = `<span>🏎️</span> <span>Conducir: ${state.isDriving ? 'ON' : 'OFF'}</span>`;
+      this.classList.toggle('bg-brand-blue', state.isDriving);
+      this.classList.toggle('bg-slate-700', !state.isDriving);
+    });
+
+    document.getElementById('toggle-lights-btn').addEventListener('click', function () {
+      state.lightsOn = !state.lightsOn;
+      updateLightsState();
+      this.innerHTML = `<span>💡</span> <span>Luces LED: ${state.lightsOn ? 'ON' : 'OFF'}</span>`;
+      this.classList.toggle('bg-brand-yellow', state.lightsOn);
+      this.classList.toggle('text-slate-900', state.lightsOn);
+      this.classList.toggle('bg-slate-700', !state.lightsOn);
+      this.classList.toggle('text-white', !state.lightsOn);
+    });
+
+    document.getElementById('toggle-spin-btn').addEventListener('click', function () {
+      state.autoSpin = !state.autoSpin;
+      this.innerHTML = `<span>🔄</span> <span>Giro: ${state.autoSpin ? 'ON' : 'OFF'}</span>`;
+    });
+
+    document.getElementById('reset-camera-btn').addEventListener('click', () => {
+      targetRotY = 0.6;
+      targetRotX = 0.28;
+      targetZoom = 6.2;
+    });
+
+    document.getElementById('add-active-car-btn').addEventListener('click', (e) => {
+      addToCart(state.activeProduct.id, state.activeColor, e.clientX, e.clientY);
+    });
+
+    // =========================================================================
+    // CATÁLOGO + FILTROS + EFECTO TILT 3D
+    // =========================================================================
+    function renderCatalog() {
+      const grid = document.getElementById('catalog-grid');
+      const empty = document.getElementById('empty-state');
+
+      const filtered = PRODUCTS.filter(p => {
+        const matchCat = state.activeCategory === 'todos' || p.category === state.activeCategory;
+        const q = state.searchQuery.trim().toLowerCase();
+        const matchSearch = !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || p.categoryLabel.toLowerCase().includes(q);
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = filtered.map(p => `
+        <article class="product-card bg-white rounded-[2rem] border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+          <!-- Cabecera visual con color del modelo -->
+          <div class="relative p-6 h-48 flex flex-col justify-between overflow-hidden" style="background: linear-gradient(135deg, ${p.defaultColor}22, ${p.defaultColor}55);">
+            <div class="flex items-center justify-between z-10">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full ${p.badgeColor} shadow-sm">${p.badge}</span>
+              <button onclick="selectCarForShowroom('${p.id}', true)" class="bg-white/90 hover:bg-slate-900 hover:text-white text-slate-900 text-xs font-extrabold px-3 py-1.5 rounded-full shadow-sm transition-colors">
+                Ver en 3D
+              </button>
+            </div>
+            <!-- Ilustración SVG estilizada del carro -->
+            <div class="flex items-center justify-center my-auto z-10">
+              <svg class="w-36 h-24 drop-shadow-lg" viewBox="0 0 180 100" fill="none">
+                <path d="M22 62L36 36C40 28 48 24 58 24H116C125 24 133 29 138 37L152 60C160 62 166 68 166 75V80H16V72C16 66 18 63 22 62Z" fill="${p.defaultColor}"/>
+                <path d="M46 42L56 30H112L126 42H46Z" fill="#E0F2FE" fill-opacity="0.9"/>
+                <circle cx="48" cy="78" r="16" fill="#0F172A"/>
+                <circle cx="48" cy="78" r="8" fill="#E2E8F0"/>
+                <circle cx="132" cy="78" r="16" fill="#0F172A"/>
+                <circle cx="132" cy="78" r="8" fill="#E2E8F0"/>
+                <rect x="148" y="54" width="12" height="7" rx="3" fill="#FACC15"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Info del producto -->
+          <div class="p-6 flex-1 flex flex-col">
+            <p class="text-xs font-extrabold text-brand-blue uppercase tracking-wider">${p.categoryLabel}</p>
+            <h3 class="font-display text-2xl font-bold text-slate-900 mt-1">${p.name}</h3>
+            <p class="text-sm text-slate-600 mt-1.5 flex-1">${p.desc}</p>
+
+            <div class="flex flex-wrap gap-1.5 mt-4">
+              ${p.specs.map(s => `<span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">${s}</span>`).join('')}
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <p class="text-xs text-slate-400 line-through font-bold">$${p.oldPrice}</p>
+                <p class="font-display text-3xl font-bold text-slate-900">$${p.price}</p>
+              </div>
+              <button onclick="addToCart('${p.id}', '${p.defaultColor}', event.clientX, event.clientY)" class="btn-shimmer bg-slate-900 hover:bg-brand-blue text-white font-extrabold text-sm px-4 py-3 rounded-2xl shadow-md transition-colors">
+                + Agregar
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+
+      // Efecto Tilt 3D al pasar el mouse
+      document.querySelectorAll('.product-card').forEach(card => {
+        card.addEventListener('pointermove', (e) => {
+          const r = card.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width - 0.5;
+          const y = (e.clientY - r.top) / r.height - 0.5;
+          card.style.transform = `perspective(800px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg) translateY(-4px)`;
+        });
+        card.addEventListener('pointerleave', () => {
+          card.style.transform = '';
+        });
+      });
+    }
+
+    // Listeners de búsqueda y filtros
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderCatalog();
+    });
+
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cat-btn').forEach(b => {
+          b.className = 'cat-btn shrink-0 px-5 py-2.5 rounded-2xl text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:border-brand-blue transition-all';
+        });
+        btn.className = 'cat-btn active shrink-0 px-5 py-2.5 rounded-2xl text-sm font-bold bg-slate-900 text-white shadow-md transition-all';
+        state.activeCategory = btn.dataset.cat;
+        renderCatalog();
+      });
+    });
+
+    // =========================================================================
+    // CARRITO + PEDIDO POR WHATSAPP
+    // =========================================================================
+    function addToCart(productId, colorHex, cx, cy) {
+      const prod = PRODUCTS.find(p => p.id === productId);
+      if (!prod) return;
+      const colorObj = CAR_COLORS.find(c => c.hex.toLowerCase() === colorHex.toLowerCase());
+      const colorName = colorObj ? colorObj.name : colorHex;
+      const key = `${productId}_${colorHex}`;
+
+      const existing = state.cart.find(item => item.key === key);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({
+          key,
+          id: prod.id,
+          name: prod.name,
+          price: prod.price,
+          colorHex,
+          colorName,
+          qty: 1
+        });
+      }
+
+      if (cx && cy) burstParticles(cx, cy);
+      renderCart();
+      showToast(`✅ ${prod.name} (${colorName}) agregado`);
+
+      const badge = document.getElementById('cart-count');
+      badge.classList.remove('cart-pop');
+      void badge.offsetWidth;
+      badge.classList.add('cart-pop');
+    }
+
+    function changeQty(key, delta) {
+      const idx = state.cart.findIndex(i => i.key === key);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function renderCart() {
+      const wrap = document.getElementById('cart-items');
+      const countEl = document.getElementById('cart-count');
+      const subEl = document.getElementById('cart-subtotal');
+      const waBtn = document.getElementById('whatsapp-checkout-btn');
+
+      const totalItems = state.cart.reduce((s, i) => s + i.qty, 0);
+      const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+
+      countEl.textContent = totalItems;
+      subEl.textContent = `$${subtotal}`;
+      waBtn.disabled = state.cart.length === 0;
+
+      if (state.cart.length === 0) {
+        wrap.innerHTML = `
+          <div class="text-center py-12 text-slate-400">
+            <p class="text-5xl mb-3">🏎️</p>
+            <p class="font-display text-lg font-bold text-slate-600">Tu carrito está vacío</p>
+            <p class="text-xs mt-1">Elige un carro en el visor 3D o en el catálogo.</p>
+          </div>
+        `;
+        return;
+      }
+
+      wrap.innerHTML = state.cart.map(item => `
+        <div class="flex items-center gap-3.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+          <div class="w-12 h-12 rounded-2xl flex items-center justify-center shadow-inner shrink-0 border border-black/10" style="background-color: ${item.colorHex};">
+            <span class="text-white text-lg">🚗</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h4 class="font-display font-bold text-slate-900 truncate">${item.name}</h4>
+            <p class="text-xs text-slate-500 font-semibold">Color: ${item.colorName}</p>
+            <p class="text-sm font-extrabold text-brand-blue">$${item.price * item.qty}</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-white rounded-xl border border-slate-200 p-1">
+            <button onclick="changeQty('${item.key}', -1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 font-bold text-slate-700">−</button>
+            <span class="w-6 text-center text-sm font-extrabold">${item.qty}</span>
+            <button onclick="changeQty('${item.key}', 1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 font-bold text-slate-700">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Abrir / Cerrar Drawer
+    const drawer = document.getElementById('cart-drawer');
+    const overlay = document.getElementById('cart-overlay');
+
+    function openCart() {
+      overlay.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        overlay.classList.remove('opacity-0');
+        drawer.classList.remove('closed');
+        drawer.classList.add('open');
+      });
+    }
+    function closeCart() {
+      overlay.classList.add('opacity-0');
+      drawer.classList.remove('open');
+      drawer.classList.add('closed');
+      setTimeout(() => overlay.classList.add('hidden'), 300);
+    }
+
+    document.getElementById('open-cart-btn').addEventListener('click', openCart);
+    document.getElementById('close-cart-btn').addEventListener('click', closeCart);
+    overlay.addEventListener('click', closeCart);
+
+    // Checkout a WhatsApp
+    document.getElementById('whatsapp-checkout-btn').addEventListener('click', () => {
+      if (state.cart.length === 0) return;
+      const lines = state.cart.map(i => `• ${i.qty}x ${i.name} (Color: ${i.colorName}) — $${i.price * i.qty}`);
+      const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const msg = `¡Hola! Quiero hacer un pedido en *${STORE_NAME}*:\n\n${lines.join('\n')}\n\n*Total estimado:* $${subtotal}\n¿Tienen disponibilidad y costo de envío?`;
+      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    });
+
+    // Inicialización al cargar la página
+    window.addEventListener('load', () => {
+      renderSwatches();
+      renderQuickTabs();
+      renderCatalog();
+      renderCart();
+      init3D();
+    });
+  </script>
+</body>
+</html>
